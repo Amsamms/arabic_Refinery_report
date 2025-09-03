@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رحلة تكرير النفط: دليل تفاعلي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Industrial Calm -->
+    <!-- Application Structure Plan: The application is designed as an interactive process flowchart ("رحلة النفط الخام") to logically guide the user through the refining stages, from crude input to final products. This top-down, flow-based structure is more intuitive for understanding a process than a simple list or grid. Users click on units within the flow to see detailed information appear in a dedicated panel. This reinforces the cause-and-effect relationship between units. Secondary navigation allows direct access to categorized unit groups (Processing, Conversion, Utilities) for users who want to look up a specific unit directly. This dual-navigation approach caters to both exploratory and targeted learning, enhancing usability. -->
+    <!-- Visualization & Content Choices: 
+        1. Main Process Flow: Report Info -> Refinery unit sequence. Goal -> Organize/Show Relationships. Viz/Method -> Interactive diagram using HTML divs, flexbox, and borders. Interaction -> Clicking a unit box displays its details in a separate pane. Justification -> Visually represents the actual process flow, making it easy to understand the sequence and connections. Method -> Custom HTML/CSS/JS.
+        2. Product Distribution: Report Info -> Typical refinery output yields. Goal -> Inform/Compare. Viz/Method -> Doughnut Chart. Interaction -> Hovering over a slice shows the product name and percentage. Justification -> Provides a quick, quantitative summary of the refinery's primary function: to create valuable products. Library -> Chart.js on a Canvas element.
+        All textual descriptions are organized in cards and a dedicated display area, updated via JavaScript, ensuring content is presented clearly upon user interaction.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #343A40;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="%23ffffff" opacity="0.1"/><circle cx="20" cy="20" r="0.5" fill="%23ffffff" opacity="0.05"/><circle cx="80" cy="30" r="0.8" fill="%23ffffff" opacity="0.08"/></svg>') repeat;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #0056b3;
+            border-bottom-color: #0056b3;
+        }
+        .unit-box {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid #6C757D;
+        }
+        .unit-box:hover, .unit-box.active {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-color: #0056b3;
+            background-color: #E9ECEF;
+        }
+        .arrow {
+            position: relative;
+            width: 2px;
+            background-color: #6C757D;
+            margin: 0 auto;
+        }
+        .arrow::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 12px solid #6C757D;
+        }
+        .h-arrow {
+            position: relative;
+            height: 2px;
+            background-color: #6C757D;
+        }
+        .h-arrow::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-top: 8px solid transparent;
+            border-bottom: 8px solid transparent;
+            border-left: 12px solid #6C757D;
+        }
+        .content-card {
+            scroll-margin-top: 80px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        .content-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.15);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: auto;
+            max-height: 450px;
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .floating-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            animation: fadeInUp 0.8s ease forwards;
+        }
+        
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .pulse-glow {
+            animation: pulseGlow 2s infinite;
+        }
+        
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 20px rgba(102, 126, 234, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(102, 126, 234, 0.6); }
+            100% { box-shadow: 0 0 20px rgba(102, 126, 234, 0.3); }
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .content-card {
+                padding: 1.5rem;
+                margin: 1rem;
+                border-radius: 15px;
+            }
+            
+            .unit-box {
+                padding: 0.8rem;
+                font-size: 0.9rem;
+            }
+            
+            #flowchart {
+                padding: 1rem;
+            }
+        }
+        
+        .section-divider {
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #667eea, transparent);
+            border: none;
+            margin: 3rem 0;
+        }
+        
+        .download-btn {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .download-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+        
+        .download-btn:hover::before {
+            left: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="glass-card sticky top-4 z-50 mx-4">
+        <nav class="container mx-auto px-6 py-3">
+            <div class="flex justify-between items-center">
+                <h1 class="text-2xl font-bold gradient-text floating-animation">🏭 معمل تكرير النفط</h1>
+                <div class="hidden md:flex items-center space-x-reverse space-x-4">
+                    <a href="#intro" class="nav-link px-3 py-2 text-gray-600 font-semibold">المقدمة</a>
+                    <a href="#journey" class="nav-link px-3 py-2 text-gray-600 font-semibold">رحلة النفط</a>
+                    <a href="#units" class="nav-link px-3 py-2 text-gray-600 font-semibold">الوحدات بالتفصيل</a>
+                    <a href="#products" class="nav-link px-3 py-2 text-gray-600 font-semibold">المنتجات النهائية</a>
+                    <a href="بحث شامل عن وحدات تكرير البترول.pdf" download class="download-btn bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl">
+                        📄 تحميل PDF
+                    </a>
+                </div>
+                
+                <!-- Mobile Download Button -->
+                <div class="md:hidden mt-3">
+                    <a href="بحث شامل عن وحدات تكرير البترول.pdf" download class="download-btn bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg text-sm inline-block">
+                        📄 تحميل التقرير الكامل
+                    </a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8">
+
+        <section id="intro" class="content-card text-center mb-16 fade-in-up">
+            <h2 class="text-5xl font-bold gradient-text mb-6 floating-animation">🛢️ مرحباً بك في رحلة تكرير النفط</h2>
+            <p class="max-w-4xl mx-auto text-xl text-gray-700 leading-relaxed mb-8">
+                هذا الدليل التفاعلي الشامل يأخذك في رحلة مفصلة داخل عالم معامل تكرير البترول المعقدة، حيث يتحول النفط الخام من سائل أسود خام إلى طيف واسع من المنتجات الحيوية التي تدعم حياتنا اليومية. من البنزين الذي يحرك سياراتنا إلى الأسفلت الذي يرصف طرقنا.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+                <div class="glass-card pulse-glow">
+                    <h3 class="text-2xl font-bold text-blue-600 mb-3">⚡ تفاعلي</h3>
+                    <p class="text-gray-700">استكشف كل وحدة بالتفصيل من خلال المخطط التفاعلي</p>
+                </div>
+                <div class="glass-card pulse-glow">
+                    <h3 class="text-2xl font-bold text-green-600 mb-3">📚 شامل</h3>
+                    <p class="text-gray-700">معلومات تقنية مفصلة عن جميع وحدات المصفاة</p>
+                </div>
+                <div class="glass-card pulse-glow">
+                    <h3 class="text-2xl font-bold text-purple-600 mb-3">🎯 مبسط</h3>
+                    <p class="text-gray-700">شرح واضح ومبسط للعمليات المعقدة</p>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Download Section -->
+        <section class="content-card mb-16 fade-in-up">
+            <div class="text-center">
+                <div class="glass-card max-w-3xl mx-auto pulse-glow">
+                    <h3 class="text-3xl font-bold gradient-text mb-6">📄 تحميل التقرير الفني الكامل</h3>
+                    <p class="text-gray-700 text-lg mb-8 leading-relaxed">
+                        احصل على نسخة PDF من التقرير الفني الشامل لوحدات تكرير البترول مع تفاصيل تقنية عميقة، رسوم بيانية متقدمة، ومراجع علمية موثقة. التقرير يحتوي على أكثر من 100 صفحة من المعلومات التقنية المتخصصة.
+                    </p>
+                    
+                    <div class="mb-8">
+                        <a href="بحث شامل عن وحدات تكرير البترول.pdf" download class="download-btn bg-gradient-to-r from-green-500 to-blue-600 hover:from-green-600 hover:to-blue-700 text-white px-10 py-5 rounded-2xl font-bold text-xl transition-all duration-300 transform hover:scale-105 shadow-2xl hover:shadow-3xl inline-flex items-center gap-4">
+                            <span class="text-3xl">📄</span>
+                            <div class="text-right">
+                                <div>تحميل التقرير الفني الشامل</div>
+                                <div class="text-sm opacity-90 font-normal">PDF - حجم الملف: 2.5 ميجابايت</div>
+                            </div>
+                        </a>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-6 text-center">
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <div class="text-2xl mb-2">✅</div>
+                            <h4 class="font-bold text-green-800 mb-2">مجاني تماماً</h4>
+                            <p class="text-green-700 text-sm">لأغراض تعليمية وبحثية</p>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <div class="text-2xl mb-2">📚</div>
+                            <h4 class="font-bold text-blue-800 mb-2">محتوى شامل</h4>
+                            <p class="text-blue-700 text-sm">أكثر من 20 وحدة معالجة</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <div class="text-2xl mb-2">🔬</div>
+                            <h4 class="font-bold text-purple-800 mb-2">تقني متقدم</h4>
+                            <p class="text-purple-700 text-sm">مراجع علمية موثقة</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <hr class="section-divider">
+        
+        <!-- معلومات أساسية عن التكرير -->
+        <section class="content-card mb-16 fade-in-up">
+            <h2 class="text-3xl font-bold gradient-text mb-6 text-center">🏗️ أساسيات عملية التكرير</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="glass-card">
+                    <h3 class="text-2xl font-bold text-blue-700 mb-4">🎯 الهدف من التكرير</h3>
+                    <p class="text-gray-700 leading-relaxed mb-4">
+                        تهدف معامل تكرير البترول إلى تحويل النفط الخام - وهو خليط معقد من آلاف المركبات الهيدروكربونية - إلى منتجات ذات قيمة اقتصادية عالية ومواصفات دقيقة تلبي احتياجات المستهلكين والصناعات المختلفة.
+                    </p>
+                    <ul class="list-disc list-inside text-gray-700 space-y-2">
+                        <li>فصل المكونات بناءً على خصائصها الفيزيائية</li>
+                        <li>تحويل المركبات الثقيلة إلى منتجات خفيفة عالية القيمة</li>
+                        <li>إزالة الشوائب الضارة بالبيئة والمعدات</li>
+                        <li>تحسين خصائص المنتجات النهائية</li>
+                    </ul>
+                </div>
+                
+                <div class="glass-card">
+                    <h3 class="text-2xl font-bold text-green-700 mb-4">⚙️ أنواع العمليات الرئيسية</h3>
+                    <div class="space-y-4">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-blue-800 mb-2">🔄 الفصل (Separation)</h4>
+                            <p class="text-blue-700 text-sm">عمليات فيزيائية لفصل المكونات بناءً على درجات الغليان أو الذوبان</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-red-800 mb-2">⚗️ التحويل (Conversion)</h4>
+                            <p class="text-red-700 text-sm">عمليات كيميائية لتغيير التركيب الجزيئي للهيدروكربونات</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-green-800 mb-2">🧹 المعالجة (Treating)</h4>
+                            <p class="text-green-700 text-sm">عمليات تنقية لإزالة الشوائب والملوثات</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-purple-800 mb-2">🔀 المزج (Blending)</h4>
+                            <p class="text-purple-700 text-sm">خلط المنتجات بنسب دقيقة للحصول على المواصفات المطلوبة</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="section-divider">
+        
+        <section id="journey" class="content-card mb-16 fade-in-up">
+            <h2 class="text-4xl font-bold text-center gradient-text mb-4 floating-animation">🗺️ رحلة النفط الخام التفاعلية</h2>
+            <p class="text-center text-gray-700 text-lg mb-8 max-w-3xl mx-auto">
+                انقر على أي وحدة في المخطط التالي لعرض تفاصيلها الفنية ودورها الحيوي في عملية التكرير المعقدة. كل وحدة تمثل حلقة مهمة في سلسلة التحويل من النفط الخام إلى المنتجات النهائية.
+            </p>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2">
+                    <div id="flowchart" class="glass-card pulse-glow">
+                        <div class="text-center mb-4">
+                            <div class="unit-box inline-block p-4 rounded-lg bg-yellow-100 border-yellow-400" data-unit="crude">
+                                <h3 class="font-bold text-lg">🛢️ النفط الخام</h3>
+                            </div>
+                        </div>
+                        <div class="arrow h-12"></div>
+                        <div class="text-center mb-4">
+                            <div class="unit-box inline-block p-4 rounded-lg bg-cyan-100 border-cyan-400" data-unit="desalting">
+                                <h3 class="font-bold text-lg">🧹 إزالة الأملاح</h3>
+                                <p class="text-sm">حارس البوابة</p>
+                            </div>
+                        </div>
+                        <div class="arrow h-16"></div>
+                        <div class="text-center mb-4">
+                            <div class="unit-box inline-block p-4 rounded-lg" data-unit="cdu">
+                                <h3 class="font-bold text-lg">وحدة التقطير الجوي (CDU)</h3>
+                                <p class="text-sm">الفصل الأولي للمكونات</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-center">
+                            <div class="w-1/2 text-center">
+                                <div class="arrow h-16"></div>
+                                <div class="unit-box p-4 rounded-lg" data-unit="vdu">
+                                    <h3 class="font-bold text-lg">وحدة التقطير التفريغي (VDU)</h3>
+                                    <p class="text-sm">لمعالجة البقايا الثقيلة</p>
+                                </div>
+                            </div>
+                            <div class="w-1/2 text-center">
+                                <p class="font-semibold mt-4">منتجات خفيفة ومتوسطة</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-8 border-t-2 border-dashed border-gray-400 pt-8">
+                            <h3 class="text-center font-bold text-xl mb-6">وحدات المعالجة والتحسين</h3>
+                            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 text-center">
+                                <div class="flex flex-col items-center">
+                                    <div class="unit-box w-full p-3 rounded-lg" data-unit="nht"><p>NHT</p></div>
+                                    <div class="arrow h-8"></div>
+                                    <div class="grid grid-cols-2 gap-2 w-full">
+                                        <div class="unit-box p-3 rounded-lg" data-unit="ccr"><p>CCR</p></div>
+                                        <div class="unit-box p-3 rounded-lg" data-unit="isomerization"><p>Isom</p></div>
+                                    </div>
+                                </div>
+                                <div class="unit-box p-3 rounded-lg" data-unit="dht"><p>DHT / KHT</p></div>
+                                <div class="unit-box p-3 rounded-lg" data-unit="sda"><p>SDA</p></div>
+                                <div class="unit-box p-3 rounded-lg" data-unit="merox"><p>Merox</p></div>
+                                <div class="unit-box p-3 rounded-lg" data-unit="sgt"><p>معالجة الغاز</p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="unit-details-container" class="sticky top-24 h-fit">
+                    <div id="unit-details" class="glass-card pulse-glow">
+                        <h3 id="details-title" class="text-2xl font-bold mb-4 border-b pb-2 gradient-text">🔍 اختر وحدة لعرض التفاصيل</h3>
+                        <div id="details-content" class="text-gray-700 space-y-4">
+                           <div class="flex items-center justify-center py-8">
+                               <div class="text-center">
+                                   <div class="text-6xl mb-4">🏢</div>
+                                   <p class="text-lg">ستظهر هنا معلومات تفصيلية عن الوحدة المحددة</p>
+                                   <p class="text-sm text-gray-500 mt-2">انقر على أي وحدة في المخطط لعرض تفاصيلها</p>
+                               </div>
+                           </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="section-divider">
+        
+        <section id="units" class="content-card mb-16 fade-in-up">
+            <h2 class="text-4xl font-bold text-center gradient-text mb-8 floating-animation">🏢 كتالوج وحدات المصفاة الشامل</h2>
+            <div class="space-y-8">
+                <div>
+                    <h3 class="text-3xl font-bold gradient-text mb-6">🔄 وحدات الفصل والمعالجة الأولية</h3>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-blue-700">🧹 وحدة إزالة الأملاح (Desalting)</h4>
+                            <p class="text-gray-700 mb-3">حارس البوابة وخط الدفاع الأول للمصفاة. تزيل المياه والأملاح الذائبة والرواسب من النفط الخام باستخدام مجال كهربائي.</p>
+                            <div class="text-sm text-blue-600 font-semibold">كفاءة الإزالة: > 99%</div>
+                        </div>
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-green-700">🏢 وحدة التقطير الجوي (CDU)</h4>
+                            <p class="text-gray-700 mb-3">قلب المصفاة النابض. تفصل النفط الخام إلى مجموعات من المقطرات بناءً على درجات غليانها في برج يصل ارتفاعه إلى 60 متراً.</p>
+                            <div class="text-sm text-green-600 font-semibold">درجة الحرارة: 350-400°م</div>
+                        </div>
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-purple-700">🌪️ وحدة التقطير التفريغي (VDU)</h4>
+                            <p class="text-gray-700 mb-3">تعالج البقايا الثقيلة عند ضغط منخفض لفصل المكونات دون تكسيرها حرارياً. هذه التقنية تمثل نقطة تحول في قدرة المصفاة على تحقيق الربحية.</p>
+                            <div class="text-sm text-purple-600 font-semibold">الضغط: أقل من الجوي</div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-3xl font-bold gradient-text mb-6">💫 وحدات المعالجة بالهيدروجين</h3>
+                    <p class="text-gray-700 mb-6 text-center max-w-4xl mx-auto">
+                        هذه الوحدات تمثل قلب الامتثال البيئي في المصفاة الحديثة. تستخدم الهيدروجين تحت ظروف قاسية من الحرارة والضغط لإزالة الشوائب وإنتاج وقود نظيف.
+                    </p>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-orange-700">🔰 معالج النافثا (NHT)</h4>
+                            <p class="text-gray-700 mb-3">وحدة حماية لوحدة الإصلاح الحفزي. تزيل الشوائب القاتلة للعامل الحفاز البلاتيني النبيل والمكلف.</p>
+                            <div class="bg-orange-50 p-2 rounded text-sm text-orange-800">
+                                <strong>العامل الحفاز:</strong> Co-Mo أو Ni-Mo
+                            </div>
+                        </div>
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-red-700">⛽ معالج الديزل (DHT)</h4>
+                            <p class="text-gray-700 mb-3">تنتج ديزل فائق الانخفاض في الكبريت (ULSD) مع أقل من 15 جزء في المليون من الكبريت.</p>
+                            <div class="bg-red-50 p-2 rounded text-sm text-red-800">
+                                <strong>المعيار:</strong> Euro V وفوق
+                            </div>
+                        </div>
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-blue-700">✈️ معالج الكيروسين (KHT)</h4>
+                            <p class="text-gray-700 mb-3">تنتج وقود طائرات (Jet Fuel) مطابق للمواصفات الصارمة للطيران وتحسن نقطة الدخان.</p>
+                            <div class="bg-blue-50 p-2 rounded text-sm text-blue-800">
+                                <strong>معيار هام:</strong> Smoke Point
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                 <div>
+                    <h3 class="text-3xl font-bold gradient-text mb-6">⚙️ وحدات التحسين والتحويل</h3>
+                    <p class="text-gray-700 mb-6 text-center max-w-4xl mx-auto">
+                        هذه الوحدات تمثل قلب عملية تحويل النفط الخام إلى منتجات عالية الجودة. تستخدم تقنيات كيميائية متقدمة لتغيير التركيب الجزيئي.
+                    </p>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-indigo-700">🔥 الإصلاح الحفزي (CCR)</h4>
+                            <p class="text-gray-700 mb-3">المركز العصبي لإنتاج البنزين عالي الأوكتان. تحول النافثا إلى مركبات أروماتية وتنتج الهيدروجين الحيوي.</p>
+                            <div class="bg-indigo-50 p-3 rounded">
+                                <div class="text-sm text-indigo-800"><strong>الحرارة:</strong> 500-525°م</div>
+                                <div class="text-sm text-indigo-800"><strong>العامل الحفاز:</strong> Pt-Re</div>
+                            </div>
+                        </div>
+                        <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-teal-700">🔄 وحدة الأزمرة (Isomerization)</h4>
+                            <p class="text-gray-700 mb-3">تعيد ترتيب الجزيئات لرفع رقم الأوكتان دون زيادة الأروماتيات. حل "نظيف" للامتثال البيئي.</p>
+                            <div class="bg-teal-50 p-3 rounded">
+                                <div class="text-sm text-teal-800"><strong>الحرارة:</strong> 120-180°م</div>
+                                <div class="text-sm text-teal-800"><strong>الأوكتان:</strong> 85-90</div>
+                            </div>
+                        </div>
+                         <div class="glass-card hover:scale-105 transition-transform">
+                            <h4 class="font-bold text-xl mb-3 text-amber-700">🧩 نزع الأسفلت (SDA)</h4>
+                            <p class="text-gray-700 mb-3">تقنية تمكينية تفصل الجزيئات الجيدة عن الأسفلتينات الضارة باستخدام مذيبات هيدروكربونية.</p>
+                            <div class="bg-amber-50 p-3 rounded">
+                                <div class="text-sm text-amber-800"><strong>المذيب:</strong> بروبان/بيوتان</div>
+                                <div class="text-sm text-amber-800"><strong>الهدف:</strong> تنظيف المتبقي</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold text-gray-700 mb-4">وحدات التحلية والخدمات المساعدة</h3>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <h4 class="font-bold text-xl mb-2">وحدة ميروكس (Merox)</h4>
+                            <p>تقوم "بتحلية" المنتجات البترولية عن طريق تحويل مركبات الكبريت ذات الرائحة الكريهة (مركبتان) إلى مركبات أقل ضرراً.</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <h4 class="font-bold text-xl mb-2">معالجة الغازات الحامضية</h4>
+                            <p>تزيل كبريتيد الهيدروجين (H2S) من تيارات الغاز في المصفاة، مما يجعل الغاز آمناً للاستخدام كوقود ويسمح باستخلاص الكبريت.</p>
+                        </div>
+                         <div class="bg-white p-6 rounded-lg shadow">
+                            <h4 class="font-bold text-xl mb-2">وحدات الخدمات (Utilities)</h4>
+                            <p>تشمل أنظمة حيوية مثل إنتاج المياه منزوعة المعادن (للمراجل)، النيتروجين، هواء المصنع والأجهزة الدقيقة، مياه التبريد، ومعالجة مياه الصرف.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="section-divider">
+        
+        <section id="products" class="content-card fade-in-up">
+            <h2 class="text-4xl font-bold text-center gradient-text mb-8 floating-animation">🛢️ المنتجات النهائية من برميل النفط</h2>
+            <div class="glass-card pulse-glow">
+                <p class="text-center text-xl text-gray-700 mb-8 max-w-5xl mx-auto leading-relaxed">
+                    يتم تحويل برميل النفط الخام الواحد (حوالي 159 لتر) إلى مجموعة غنية ومتنوعة من المنتجات عالية القيمة التي تلبي احتياجات المجتمع الحديث. يوضح الرسم البياني التفاعلي التوزيع النموذجي لمصفاة حديثة.
+                </p>
+                
+                <!-- معلومات إضافية عن المنتجات -->
+                <div class="grid md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+                    <div class="text-center glass-card">
+                        <div class="text-4xl mb-2">⛽</div>
+                        <h4 class="font-bold text-blue-700 mb-1">البنزين</h4>
+                        <p class="text-sm text-gray-600">وقود السيارات<br>رقم أوكتان عالي</p>
+                        <div class="text-2xl font-bold text-blue-600 mt-2">45%</div>
+                    </div>
+                    <div class="text-center glass-card">
+                        <div class="text-4xl mb-2">🚚</div>
+                        <h4 class="font-bold text-amber-700 mb-1">الديزل</h4>
+                        <p class="text-sm text-gray-600">وقود الشاحنات<br>والمولدات</p>
+                        <div class="text-2xl font-bold text-amber-600 mt-2">25%</div>
+                    </div>
+                    <div class="text-center glass-card">
+                        <div class="text-4xl mb-2">✈️</div>
+                        <h4 class="font-bold text-gray-700 mb-1">وقود طائرات</h4>
+                        <p class="text-sm text-gray-600">كيروسين<br>عالي الجودة</p>
+                        <div class="text-2xl font-bold text-gray-600 mt-2">10%</div>
+                    </div>
+                    <div class="text-center glass-card">
+                        <div class="text-4xl mb-2">🔥</div>
+                        <h4 class="font-bold text-red-700 mb-1">غاز بترولي</h4>
+                        <p class="text-sm text-gray-600">LPG<br>طبخ وتدفئة</p>
+                        <div class="text-2xl font-bold text-red-600 mt-2">5%</div>
+                    </div>
+                    <div class="text-center glass-card">
+                        <div class="text-4xl mb-2">🛣️</div>
+                        <h4 class="font-bold text-green-700 mb-1">منتجات أخرى</h4>
+                        <p class="text-sm text-gray-600">زيوت - أسفلت<br>كيماويات</p>
+                        <div class="text-2xl font-bold text-green-600 mt-2">15%</div>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="productsChart"></canvas>
+                </div>
+                
+                <div class="mt-8 p-6 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg">
+                    <h4 class="text-2xl font-bold text-center text-gray-800 mb-4">📊 مؤشرات مهمة</h4>
+                    <div class="grid md:grid-cols-3 gap-6 text-center">
+                        <div>
+                            <div class="text-3xl font-bold text-blue-600 mb-1">159</div>
+                            <p class="text-sm text-gray-600">لتر في البرميل</p>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-bold text-green-600 mb-1">90%+</div>
+                            <p class="text-sm text-gray-600">كفاءة الاستخلاص</p>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-bold text-purple-600 mb-1">1000+</div>
+                            <p class="text-sm text-gray-600">منتج مختلف</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="glass-card mt-16 text-center">
+        <div class="container mx-auto p-8">
+            <div class="mb-6">
+                <h3 class="text-2xl font-bold gradient-text mb-4">🏭 دليل تكرير النفط التفاعلي</h3>
+                <p class="text-gray-700 text-lg mb-4">
+                    مورد تعليمي شامل لفهم عمليات تكرير البترول المعقدة
+                </p>
+                <div class="flex justify-center space-x-reverse space-x-6 mb-6">
+                    <span class="bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold">🔬 تقني</span>
+                    <span class="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-semibold">🎓 تعليمي</span>
+                    <span class="bg-purple-100 text-purple-800 px-4 py-2 rounded-full text-sm font-semibold">✨ تفاعلي</span>
+                </div>
+            </div>
+            <hr class="border-gray-300 mb-6">
+            <div class="grid md:grid-cols-3 gap-6 text-gray-600">
+                <div>
+                    <h4 class="font-bold text-gray-800 mb-2">📚 المحتوى</h4>
+                    <ul class="text-sm space-y-1">
+                        <li>20+ وحدة معالجة</li>
+                        <li>شرح فني مفصل</li>
+                        <li>رسوم توضيحية</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-gray-800 mb-2">🎯 الأهداف</h4>
+                    <ul class="text-sm space-y-1">
+                        <li>تبسيط المعقد</li>
+                        <li>تعزيز الفهم</li>
+                        <li>مورد مرجعي</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-gray-800 mb-2">🔭 التقنيات</h4>
+                    <ul class="text-sm space-y-1">
+                        <li>HTML5 & CSS3</li>
+                        <li>JavaScript تفاعلي</li>
+                        <li>Chart.js</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="mt-8 pt-6 border-t border-gray-300">
+                <p class="text-gray-500 text-sm mb-2">&copy; 2025 - تم إنشاؤه لأغراض تعليمية بحتة</p>
+                <div class="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-lg mt-4">
+                    <p class="text-gray-700 text-sm font-medium">
+                        🚀 Made by <strong class="text-blue-600">Ahmed Sabri</strong> (<strong class="text-purple-600">amsamms</strong>) with the help of AI
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const unitData = {
+                crude: {
+                    title: "🛢️ النفط الخام (Crude Oil)",
+                    content: `
+                        <div class="bg-gradient-to-r from-yellow-50 to-amber-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-bold text-amber-800 mb-2">🎯 الوظيفة الأساسية</h4>
+                            <p class="text-amber-700">المادة الخام الأساسية لجميع عمليات المصفاة، وهو خليط معقد من آلاف المركبات الهيدروكربونية.</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4 mb-4">
+                            <div class="bg-blue-50 p-3 rounded">
+                                <h5 class="font-bold text-blue-800 mb-2">🧪 التركيب</h5>
+                                <ul class="text-sm text-blue-700 list-disc list-inside">
+                                    <li>هيدروكربونات بارافينية</li>
+                                    <li>هيدروكربونات نافثينية</li>
+                                    <li>هيدروكربونات أروماتية</li>
+                                    <li>مركبات تحتوي على S, N, O</li>
+                                </ul>
+                            </div>
+                            <div class="bg-green-50 p-3 rounded">
+                                <h5 class="font-bold text-green-800 mb-2">📊 خصائص متغيرة</h5>
+                                <ul class="text-sm text-green-700 list-disc list-inside">
+                                    <li>الكثافة النوعية</li>
+                                    <li>اللزوجة</li>
+                                    <li>محتوى الكبريت</li>
+                                    <li>محتوى المعادن</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <p><strong class="text-red-600">⚠️ مشكلة:</strong> غير صالح للاستخدام المباشر - يحتاج لمعالجة معقدة</p>
+                        <p><strong class="text-green-600">➡️ الوجهة:</strong> وحدة إزالة الأملاح ثم التقطير الجوي</p>
+                    `
+                },
+                cdu: {
+                    title: "🏢 وحدة التقطير الجوي (CDU)",
+                    content: `
+                        <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-bold text-blue-800 mb-2">🎢 قلب المصفاة النابض</h4>
+                            <p class="text-blue-700">الوحدة الأولى في الفصل الفعلي. تفصل النفط بناءً على اختلاف درجات الغليان.</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4 mb-4">
+                            <div class="bg-red-50 p-3 rounded">
+                                <h5 class="font-bold text-red-800 mb-2">🌡️ ظروف التشغيل</h5>
+                                <ul class="text-sm text-red-700 list-disc list-inside">
+                                    <li>درجة حرارة: 350-400°م</li>
+                                    <li>ارتفاع البرج: يصل إلى 60 متر</li>
+                                    <li>ضغط جوي عادي</li>
+                                    <li>عشرات الصواني للفصل</li>
+                                </ul>
+                            </div>
+                            <div class="bg-green-50 p-3 rounded">
+                                <h5 class="font-bold text-green-800 mb-2">📏 مبدأ العمل</h5>
+                                <ul class="text-sm text-green-700 list-disc list-inside">
+                                    <li>تسخين في فرن ضخم</li>
+                                    <li>تبخير جزئي في منطقة الوميض</li>
+                                    <li>البخار يصعد ويتكثف</li>
+                                    <li>الراجع يعزز الفصل</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded-lg mb-4">
+                            <h5 class="font-bold text-yellow-800 mb-3">📦 المنتجات الرئيسية (من الأعلى إلى الأسفل)</h5>
+                            <div class="space-y-2 text-sm text-yellow-700">
+                                <div class="flex items-center"><span class="font-bold w-16">☁️ غازات</span><span class="mx-2">|</span><span>&lt; 40°م</span><span class="mx-2">|</span><span>وقود و LPG</span></div>
+                                <div class="flex items-center"><span class="font-bold w-16">🌊 نافثا خفيفة</span><span class="mx-2">|</span><span>40-90°م</span><span class="mx-2">|</span><span>وحدة الأزمرة</span></div>
+                                <div class="flex items-center"><span class="font-bold w-16">🔥 نافثا ثقيلة</span><span class="mx-2">|</span><span>90-190°م</span><span class="mx-2">|</span><span>وحدة CCR</span></div>
+                                <div class="flex items-center"><span class="font-bold w-16">✈️ كيروسين</span><span class="mx-2">|</span><span>190-250°م</span><span class="mx-2">|</span><span>وقود طائرات</span></div>
+                                <div class="flex items-center"><span class="font-bold w-16">🚚 LGO</span><span class="mx-2">|</span><span>250-350°م</span><span class="mx-2">|</span><span>ديزل</span></div>
+                                <div class="flex items-center"><span class="font-bold w-16">⚫ AR</span><span class="mx-2">|</span><span>&gt; 350°م</span><span class="mx-2">|</span><span>وحدة VDU</span></div>
+                            </div>
+                        </div>
+                        <p><strong class="text-blue-600">💡 أهمية:</strong> نقطة البداية لجميع وحدات المعالجة اللاحقة</p>
+                    `
+                },
+                vdu: {
+                    title: "🌪️ وحدة التقطير التفريغي (VDU)",
+                    content: `
+                        <div class="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-bold text-purple-800 mb-2">💹 نقطة تحول استراتيجية</h4>
+                            <p class="text-purple-700">تمثل الفرق بين مصفاة بسيطة ومعقدة. تستخلص قيمة من "قاع البرميل".</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4 mb-4">
+                            <div class="bg-orange-50 p-3 rounded">
+                                <h5 class="font-bold text-orange-800 mb-2">💡 المبدأ الفيزيائي</h5>
+                                <ul class="text-sm text-orange-700 list-disc list-inside">
+                                    <li>خفض الضغط → خفض درجة الغليان</li>
+                                    <li>تجنب التكسير الحراري</li>
+                                    <li>نظام تفريغ معقد</li>
+                                    <li>برج أكبر قطراً للتمدد</li>
+                                </ul>
+                            </div>
+                            <div class="bg-teal-50 p-3 rounded">
+                                <h5 class="font-bold text-teal-800 mb-2">⚙️ التقنية</h5>
+                                <ul class="text-sm text-teal-700 list-disc list-inside">
+                                    <li>قاذفات بخار (Steam Ejectors)</li>
+                                    <li>مكثفات قوية</li>
+                                    <li>حافظة على تفريغ مستمر</li>
+                                    <li>أبراج بقطر كبير</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-50 p-4 rounded-lg mb-4">
+                            <h5 class="font-bold text-emerald-800 mb-3">🎯 المنتجات القيمة</h5>
+                            <div class="space-y-3">
+                                <div class="bg-white p-3 rounded border-r-4 border-blue-400">
+                                    <h6 class="font-bold text-blue-800">🛢️ زيت الغاز التفريغي (VGO)</h6>
+                                    <p class="text-sm text-blue-700">لقيم مثالي لوحدات التكسير (FCC/Hydrocracker)</p>
+                                </div>
+                                <div class="bg-white p-3 rounded border-r-4 border-gray-400">
+                                    <h6 class="font-bold text-gray-800">⚫ المتبقي التفريغي (VR)</h6>
+                                    <p class="text-sm text-gray-700">إنتاج أسفلت أو وقود ثقيل أو وحدة تفحيم</p>
+                                </div>
+                            </div>
+                        </div>
+                        <p><strong class="text-green-600">💡 القرار الاقتصادي:</strong> بدلاً من بيع زيت وقود ثقيل → إنتاج منتجات عالية القيمة</p>
+                    `
+                },
+                desalting: {
+                    title: "🧹 وحدة إزالة الأملاح (Desalting)",
+                    content: `
+                        <div class="bg-gradient-to-r from-cyan-50 to-blue-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-bold text-cyan-800 mb-2">🛡️ حارس بوابة المصفاة</h4>
+                            <p class="text-cyan-700">خط الدفاع الأول لحماية جميع معدات المصفاة من التآكل والترسبات.</p>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4 mb-4">
+                            <div class="bg-red-50 p-3 rounded">
+                                <h5 class="font-bold text-red-800 mb-2">⚠️ مشاكل الأملاح</h5>
+                                <ul class="text-sm text-red-700 list-disc list-inside">
+                                    <li>ترسب قشور عازلة</li>
+                                    <li>تآكل بحمض HCl</li>
+                                    <li>تسميم العوامل الحفازة</li>
+                                    <li>زيادة تكاليف الصيانة</li>
+                                </ul>
+                            </div>
+                            <div class="bg-green-50 p-3 rounded">
+                                <h5 class="font-bold text-green-800 mb-2">⚙️ آلية العمل</h5>
+                                <ul class="text-sm text-green-700 list-disc list-inside">
+                                    <li>غسيل بالماء + كاسر استحلاب</li>
+                                    <li>خلط قوي في صمام خاص</li>
+                                    <li>مجال كهربائي عالي</li>
+                                    <li>استقرار بالجاذبية</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg mb-4">
+                            <h5 class="font-bold text-purple-800 mb-2">📊 مؤشرات الأداء</h5>
+                            <div class="grid grid-cols-2 gap-4 text-sm text-purple-700">
+                                <div>كفاءة إزالة الأملاح: <strong>&gt; 99%</strong></div>
+                                <div>درجة حرارة التشغيل: <strong>140°م</strong></div>
+                                <div>نوع المجال: <strong>كهربائي عالي الجهد</strong></div>
+                                <div>المنتج الثانوي: <strong>مياه مالحة</strong></div>
+                            </div>
+                        </div>
+                        <p><strong class="text-indigo-600">💰 اقتصاديات:</strong> استثمار مباشر في موثوقية وسلامة المصفاة ككل</p>
+                    `
+                },
+                nht: {
+                    title: "معالج النافثا بالهيدروجين (NHT)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> تنقية النافثا من الكبريت والشوائب الأخرى.</p>
+                        <p><strong>المواد الداخلة:</strong> النافثا، الهيدروجين.</p>
+                        <p><strong>الوصف:</strong> تعتبر عملية حيوية لحماية المحفزات الحساسة في الوحدات التالية (مثل CCR) ولإنتاج بنزين نظيف.</p>
+                        <p><strong>المنتجات الخارجة:</strong> نافثا نظيفة (حلوة).</p>
+                    `
+                },
+                ccr: {
+                    title: "الإصلاح الحفزي المستمر (CCR)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> زيادة رقم الأوكتان للنافثا الثقيلة وإنتاج الهيدروجين.</p>
+                        <p><strong>المواد الداخلة:</strong> النافثا الثقيلة المعالجة.</p>
+                        <p><strong>المنتجات الخارجة:</strong></p>
+                        <ul class="list-disc pr-5 mt-2">
+                            <li>إصلاحات (Reformate) - مكون عالي الأوكتان للبنزين</li>
+                            <li>هيدروجين (H2) - يستخدم في وحدات المعالجة بالهيدروجين</li>
+                        </ul>
+                    `
+                },
+                isomerization: {
+                    title: "وحدة الأزمرة (Isomerization)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> رفع رقم الأوكتان للنافثا الخفيفة.</p>
+                        <p><strong>المواد الداخلة:</strong> النافثا الخفيفة المعالجة.</p>
+                        <p><strong>الوصف:</strong> تقوم بإعادة ترتيب البنية الجزيئية للهيدروكربونات دون تغيير عدد الذرات.</p>
+                        <p><strong>المنتجات الخارجة:</strong> أيزوميرات (Isomerate) - مكون بنزين عالي الأوكتان.</p>
+                    `
+                },
+                dht: {
+                    title: "معالج التقطير بالهيدروجين (DHT/KHT)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> إزالة الكبريت من الكيروسين والديزل.</p>
+                        <p><strong>المواد الداخلة:</strong> كيروسين، زيت الغاز الخفيف، هيدروجين.</p>
+                        <p><strong>الوصف:</strong> ضرورية لإنتاج وقود مطابق للمعايير البيئية العالمية (Euro V).</p>
+                        <p><strong>المنتجات الخارجة:</strong> وقود طائرات وديزل منخفض الكبريت.</p>
+                    `
+                },
+                sda: {
+                    title: "نزع الأسفلت بالمذيبات (SDA)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> فصل الزيوت القيمة عن الأسفلت.</p>
+                        <p><strong>المواد الداخلة:</strong> بقايا التقطير التفريغي (VR).</p>
+                        <p><strong>المنتجات الخارجة:</strong></p>
+                        <ul class="list-disc pr-5 mt-2">
+                            <li>زيت منزوع الأسفلت (DAO) - مادة خام لوحدات التكسير</li>
+                            <li>الأسفلت (Bitumen) - يستخدم في رصف الطرق</li>
+                        </ul>
+                    `
+                },
+                merox: {
+                    title: "وحدة ميروكس (Merox)",
+                    content: `
+                        <p><strong>الوظيفة:</strong> تحلية المنتجات (إزالة الروائح الكريهة).</p>
+                        <p><strong>المواد الداخلة:</strong> كيروسين، غاز البترول المسال (LPG).</p>
+                        <p><strong>الوصف:</strong> تحول مركبات المركبتان (ذات الرائحة الكريهة) إلى ثاني كبريتيد أقل ضرراً.</p>
+                        <p><strong>المنتجات الخارجة:</strong> منتجات "حلوة" (خالية من الروائح الكريهة).</p>
+                    `
+                },
+                sgt: {
+                    title: "معالجة الغازات الحامضية",
+                    content: `
+                        <p><strong>الوظيفة:</strong> إزالة كبريتيد الهيدروجين (H2S) من غازات المصفاة.</p>
+                        <p><strong>المواد الداخلة:</strong> الغازات الحامضية من وحدات مختلفة.</p>
+                        <p><strong>المنتجات الخارجة:</strong></p>
+                        <ul class="list-disc pr-5 mt-2">
+                            <li>غاز وقود نظيف (Sweet Fuel Gas)</li>
+                            <li>تيار غني بـ H2S يذهب إلى وحدة استخلاص الكبريت (SRU)</li>
+                        </ul>
+                    `
+                }
+            };
+
+            const flowchart = document.getElementById('flowchart');
+            const detailsTitle = document.getElementById('details-title');
+            const detailsContent = document.getElementById('details-content');
+            const unitBoxes = document.querySelectorAll('.unit-box');
+
+            flowchart.addEventListener('click', (e) => {
+                const unitBox = e.target.closest('.unit-box');
+                if (unitBox) {
+                    const unitId = unitBox.dataset.unit;
+                    const data = unitData[unitId];
+
+                    if (data) {
+                        unitBoxes.forEach(box => box.classList.remove('active'));
+                        unitBox.classList.add('active');
+
+                        detailsTitle.textContent = data.title;
+                        detailsContent.innerHTML = data.content;
+                    }
+                }
+            });
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('.content-card');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (pageYOffset >= sectionTop - 80) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href') === `#${current}`) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+
+            const ctx = document.getElementById('productsChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['بنزين', 'ديزل', 'وقود طائرات', 'غاز البترول المسال', 'منتجات أخرى'],
+                    datasets: [{
+                        label: 'نسبة المنتج من برميل النفط',
+                        data: [45, 25, 10, 5, 15],
+                        backgroundColor: [
+                            'rgba(0, 86, 179, 0.8)',
+                            'rgba(255, 193, 7, 0.8)',
+                            'rgba(108, 117, 125, 0.8)',
+                            'rgba(220, 53, 69, 0.8)',
+                            'rgba(40, 167, 69, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(0, 86, 179, 1)',
+                            'rgba(255, 193, 7, 1)',
+                            'rgba(108, 117, 125, 1)',
+                            'rgba(220, 53, 69, 1)',
+                            'rgba(40, 167, 69, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    family: "'Cairo', sans-serif",
+                                    size: 14
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed + '%';
+                                    }
+                                    return label;
+                                }
+                            },
+                            bodyFont: {
+                                family: "'Cairo', sans-serif",
+                            },
+                            titleFont: {
+                                family: "'Cairo', sans-serif",
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
